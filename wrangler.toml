@@ -1,0 +1,13 @@
+name = "bookin26"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+keep_vars = true
+
+[[kv_namespaces]]
+binding = "KV"
+id = "900d307e521e4b21ac7486ed3c8ed780"
+
+[[routes]]
+pattern = "bookin26.listedin.org"
+custom_domain = true

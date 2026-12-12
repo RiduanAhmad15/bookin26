@@ -1,0 +1,1 @@
+{ "name": "bookin26", "private": true, "type": "module", "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" }, "devDependencies": { "wrangler": "^4" } }
