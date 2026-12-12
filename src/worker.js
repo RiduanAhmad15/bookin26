@@ -402,7 +402,8 @@ function analyse(d){
   else if(a.checkOut===b.checkIn&&a.name!==b.name)infos.push({date:a.checkOut,text:'Hotel change in '+a.city+': '+a.name+' → '+b.name+' (local transfer)'});}
  if(hs.length){const l=hs[hs.length-1];
   if(!ts.some(t=>t.date>=l.checkOut&&ck(t.fromCity)===ck(l.city)))gaps.push({date:l.checkOut,from:l.city,to:trip.home||'Home',kind:'Departure',text:l.city+' → '+(trip.home||'Home')+' (train / flight home) not added yet'});
-  if(trip.end&&l.checkOut<trip.end)gaps.push({date:l.checkOut,kind:'Night',text:'No stay booked after '+fd(l.checkOut)+' (trip ends '+fd(trip.end)+')'});}
+  const flyHome=ts.some(t=>t.date===l.checkOut&&t.mode==='Flight'&&ck(t.fromCity)===ck(l.city));
+  if(trip.end&&l.checkOut<trip.end&&!flyHome)gaps.push({date:l.checkOut,kind:'Night',text:'No stay booked after '+fd(l.checkOut)+' (trip ends '+fd(trip.end)+')'});}
  hs.forEach(h=>{if(num(h.pax)==null||num(h.rooms)==null||num(h.priceSGD)==null)infos.push({date:h.checkIn,text:h.name+': rooms / pax / price still blank',hid:h.id})});
  return{hs,gaps,infos};
 }
@@ -436,7 +437,7 @@ function vTimeline(){
  for(let day=start;day<=end;day=addD(day,1)){
   const ev=[];
   hs.filter(h=>h.checkOut===day).forEach(h=>ev.push({s:'0',h:'<div class="ev" data-open="h:'+esc(h.id)+'"><div class="ic">🧳</div><div><div class="t">Check out · '+esc(h.checkOutTime||'')+'</div>'+esc(h.name)+'</div></div>'}));
-  d.trains.filter(t=>t.date===day).forEach(t=>ev.push({s:'1'+(t.depTime||''),h:'<div class="ev" data-open="t:'+esc(t.id)+'"><div class="ic">'+(t.mode==='Flight'?'✈️':t.mode==='Bus'?'🚌':'🚆')+'</div><div><div class="t">'+esc(t.depTime||'')+(t.arrTime?' → '+esc(t.arrTime):'')+' · '+esc(t.trainNo||t.mode||'')+'</div>'+esc(t.fromStation||t.fromCity)+' → '+esc(t.toStation||t.toCity)+'<br><small>'+[t.pax?esc(t.pax)+' pax':'',t.depPlatform?'Platform '+esc(t.depPlatform):''].filter(Boolean).join(' · ')+'</small></div></div>'}));
+  d.trains.filter(t=>t.date===day).forEach(t=>ev.push({s:'1'+(t.depTime||''),h:'<div class="ev" data-open="t:'+esc(t.id)+'"><div class="ic">'+(t.mode==='Flight'?'✈️':t.mode==='Bus'?'🚌':'🚆')+'</div><div><div class="t">'+esc(t.depTime||'')+(t.arrTime?' → '+esc(t.arrTime):'')+' · '+esc(t.trainNo||t.mode||'')+'</div>'+esc(t.fromStation||t.fromCity)+' → '+esc(t.toStation||t.toCity)+'<br><small>'+[t.status==='planned'?'planned · no ticket':'',t.pax?esc(t.pax)+' pax':'',t.depPlatform?'Platform '+esc(t.depPlatform):''].filter(Boolean).join(' · ')+'</small></div></div>'}));
   hs.filter(h=>h.checkIn===day).forEach(h=>ev.push({s:'2',h:'<div class="ev" data-open="h:'+esc(h.id)+'"><div class="ic">🏨</div><div><div class="t">Check in · '+esc(h.checkInTime||'')+'</div>'+esc(h.name)+'<br><small>'+[num(h.rooms)!=null?h.rooms+' room'+(h.rooms>1?'s':''):'',num(h.pax)!=null?h.pax+' pax':'',nights(h)+' night'+(nights(h)>1?'s':'')].filter(Boolean).join(' · ')+'</small></div></div>'}));
   gaps.forEach((g,i)=>{if(g.date===day)ev.push({s:g.kind==='Night'?'3':'1z',h:'<div class="ev gap" '+(g.from?'data-addgap="'+i+'"':'')+'><div class="ic">⚠️</div><div><div class="t" style="color:#ffb3a3">'+esc(g.kind)+' missing</div>'+esc(g.text)+(g.from?'<br><small>Tap to add</small>':'')+'</div></div>'})});
   ev.sort((a,b)=>a.s.localeCompare(b.s));
@@ -470,7 +471,7 @@ function vTrains(){
  const eur=ts.reduce((a,t)=>a+(num(t.priceEUR)||0),0);const miss=gaps.filter(g=>g.from);
  let html='<div class="stats"><div class="stat"><b>'+ts.length+'</b><small>booked</small></div><div class="stat"><b style="color:'+(miss.length?'var(--red)':'var(--grn)')+'">'+miss.length+'</b><small>missing</small></div><div class="stat"><b>€'+Math.round(eur)+'</b><small>known total</small></div></div>';
  html+=gapList(miss,infos.filter(x=>!x.hid));
- html+=ts.map(t=>'<div class="card" id="t-'+esc(t.id)+'"><div class="row"><span class="pill or">'+fd(t.date)+'</span><span class="pill">'+esc(t.mode||'Train')+'</span>'+(t.trainNo?'<span class="pill">'+esc(t.trainNo)+'</span>':'')+'<div class="sp"></div><button class="btn sm ghost" data-edit="t:'+esc(t.id)+'">Edit</button></div>'+
+ html+=ts.map(t=>'<div class="card" id="t-'+esc(t.id)+'"><div class="row"><span class="pill or">'+fd(t.date)+'</span><span class="pill">'+esc(t.mode||'Train')+'</span>'+(t.trainNo?'<span class="pill">'+esc(t.trainNo)+'</span>':'')+(t.status==='planned'?'<span class="pill grn">Planned · no ticket</span>':'')+'<div class="sp"></div><button class="btn sm ghost" data-edit="t:'+esc(t.id)+'">Edit</button></div>'+
   '<div class="route"><div class="st"><b>'+esc(t.depTime||'--:--')+'</b>'+esc(t.fromStation||t.fromCity)+'<br><small>'+(t.depPlatform?'Platform '+esc(t.depPlatform):'')+'</small></div><div class="ar">→</div><div class="st r"><b>'+esc(t.arrTime||'--:--')+'</b>'+esc(t.toStation||t.toCity)+'<br><small>'+(t.arrPlatform?'Platform '+esc(t.arrPlatform):'')+'</small></div></div>'+
   '<div class="row" style="color:var(--mu);font-size:14px">👥 '+esc(t.pax||'?')+' pax'+(t.paxDetail?' · '+esc(t.paxDetail):'')+'<span class="sp"></span><b style="color:var(--am)">'+(num(t.priceEUR)!=null?'€'+(+t.priceEUR).toFixed(2):'')+'</b></div>'+
   '<div style="font-size:13px;color:var(--mu);margin-top:4px">'+esc([t.operator,t.travelClass,t.fare].filter(Boolean).join(' · '))+'</div>'+
@@ -493,7 +494,7 @@ $('#ovZoom').onclick=()=>$('#ovBody').classList.toggle('zoom');
 
 /* ---------- editing ---------- */
 const HF=[['name','Hotel name'],['city','City'],['country','Country'],['address','Address'],['phone','Phone'],['checkIn','Check-in date','date'],['checkInTime','Check-in time'],['checkOut','Check-out date','date'],['checkOutTime','Check-out time'],['rooms','Rooms','number'],['pax','Pax','number'],['meal','Meal plan'],['priceSGD','Price S$','number'],['priceEUR','Price €','number'],['confirmation','Confirmation no.'],['pin','PIN'],['extraRefs','Other refs (one per line, "Label: value")','lines'],['roomTypes','Room types (one per line)','lines'],['policy','Cancellation policy'],['getThere','How to get there (one per line)','lines'],['notes','Notes (one per line)','lines']];
-const TF=[['date','Date','date'],['mode','Mode','select:Train,Flight,Bus,Car/Taxi,Other'],['operator','Operator'],['trainNo','Train / flight no.'],['fromStation','From station'],['fromCity','From city'],['depTime','Depart time'],['depPlatform','Depart platform'],['toStation','To station'],['toCity','To city'],['arrTime','Arrive time'],['arrPlatform','Arrive platform'],['pax','Pax','number'],['paxDetail','Pax detail'],['travelClass','Class'],['fare','Fare type'],['priceEUR','Price €','number'],['refs','Refs (one per line, "Label: value")','lines'],['travellers','Travellers (one per line)','lines'],['tips','Tips (one per line)','lines'],['notes','Ticket rules / notes (one per line)','lines']];
+const TF=[['date','Date','date'],['mode','Mode','select:Train,Flight,Bus,Car/Taxi,Other'],['status','Status','select:booked,planned'],['operator','Operator'],['trainNo','Train / flight no.'],['fromStation','From station'],['fromCity','From city'],['depTime','Depart time'],['depPlatform','Depart platform'],['toStation','To station'],['toCity','To city'],['arrTime','Arrive time'],['arrPlatform','Arrive platform'],['pax','Pax','number'],['paxDetail','Pax detail'],['travelClass','Class'],['fare','Fare type'],['priceEUR','Price €','number'],['refs','Refs (one per line, "Label: value")','lines'],['travellers','Travellers (one per line)','lines'],['tips','Tips (one per line)','lines'],['notes','Ticket rules / notes (one per line)','lines']];
 const FULL=['name','address','policy','fromStation','toStation','operator','paxDetail','fare'];
 let E=null;
 function openEdit(kind,id,prefill){
@@ -504,7 +505,7 @@ function openEdit(kind,id,prefill){
  F.forEach(([k,l,t])=>{const v=o[k];const full=t==='lines'||FULL.includes(k);
   h+='<div style="'+(full?'grid-column:1/-1':'')+'"><label>'+esc(l)+'</label>';
   if(t==='lines')h+='<textarea rows="3" data-f="'+k+'" data-t="lines">'+esc(lines(v).join('\\n'))+'</textarea>';
-  else if(t&&t.startsWith('select:'))h+='<select data-f="'+k+'">'+t.slice(7).split(',').map(x=>'<option'+(x===(v||'Train')?' selected':'')+'>'+x+'</option>').join('')+'</select>';
+  else if(t&&t.startsWith('select:'))h+='<select data-f="'+k+'">'+t.slice(7).split(',').map(x=>'<option'+(x===(v||(k==='status'?'booked':'Train'))?' selected':'')+'>'+x+'</option>').join('')+'</select>';
   else h+='<input data-f="'+k+'" type="'+(t||'text')+'" '+(t==='number'?'step="any" inputmode="decimal"':'')+' value="'+esc(v??'')+'">';
   h+='</div>'});
  h+='</div><label>Booking screenshots</label><div class="thumbs" id="eImgs"></div><input type="file" id="eFile" accept="image/*" multiple style="margin-top:8px">'+
